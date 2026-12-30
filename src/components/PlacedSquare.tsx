@@ -4,55 +4,44 @@ import { getSquareColor } from "../utils/squareUtils";
 interface PlacedSquareProps {
   square: Square;
   cellSize: number;
-  onDragStart: (square: Square, e: React.DragEvent<HTMLDivElement>) => void;
-  onDragEnd: () => void;
+  isDragging: boolean;
+  onPointerDown: (square: Square, e: React.PointerEvent<HTMLDivElement>) => void;
 }
 
 export const PlacedSquare = ({
   square,
   cellSize,
-  onDragStart,
-  onDragEnd,
+  isDragging,
+  onPointerDown,
 }: PlacedSquareProps) => {
-  const handleDragStart = (e: React.DragEvent<HTMLDivElement>) => {
-    e.stopPropagation();
-
-    // Create a custom drag image at 70% size
-    const dragImg = e.currentTarget.cloneNode(true) as HTMLElement;
-    dragImg.style.width = `${square.size * cellSize * 0.7}px`;
-    dragImg.style.height = `${square.size * cellSize * 0.7}px`;
-    dragImg.style.position = "absolute";
-    dragImg.style.top = "-1000px";
-    document.body.appendChild(dragImg);
-
-    e.dataTransfer.setDragImage(
-      dragImg,
-      (square.size * cellSize * 0.7) / 2,
-      (square.size * cellSize * 0.7) / 2
-    );
-
-    setTimeout(() => document.body.removeChild(dragImg), 0);
-
-    onDragStart(square, e);
-  };
+  const pixelSize = square.size * cellSize;
+  const label =
+    pixelSize >= 32
+      ? `${square.size}×${square.size}`
+      : pixelSize >= 15
+        ? `${square.size}`
+        : "";
+  const fontSize = Math.max(9, Math.min(13, pixelSize * 0.28));
 
   return (
     <div
-      className="placed-square"
-      draggable
-      onDragStart={handleDragStart}
-      onDragEnd={onDragEnd}
+      className={`placed-square${isDragging ? " is-origin" : ""}`}
+      data-square-id={square.id}
+      data-size={square.size}
+      data-x={square.x}
+      data-y={square.y}
+      onPointerDown={(e) => onPointerDown(square, e)}
+      title={`${square.size}×${square.size} at (${square.x}, ${square.y})`}
       style={{
-        position: "absolute",
         left: square.x * cellSize,
         top: square.y * cellSize,
-        width: square.size * cellSize,
-        height: square.size * cellSize,
+        width: pixelSize,
+        height: pixelSize,
+        fontSize,
         backgroundColor: getSquareColor(square.size),
-        cursor: "grab",
       }}
     >
-      {square.size}×{square.size}
+      {label}
     </div>
   );
 };
