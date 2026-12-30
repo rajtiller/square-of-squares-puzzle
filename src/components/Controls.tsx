@@ -3,6 +3,8 @@ import type { MaxSize } from "../types/Square";
 interface ControlsProps {
   maxSize: MaxSize;
   gridSize: number;
+  placedCount: number;
+  totalCount: number;
   onToggleMode: () => void;
   onReset: () => void;
 }
@@ -10,19 +12,26 @@ interface ControlsProps {
 export const Controls = ({
   maxSize,
   gridSize,
+  placedCount,
+  totalCount,
   onToggleMode,
   onReset,
 }: ControlsProps) => {
   return (
     <div className="controls">
       <div className="grid-info">
-        <strong>Mode:</strong> {maxSize}×{maxSize} squares → {gridSize}×
-        {gridSize} grid
+        <strong>Mode:</strong> {maxSize}×{maxSize} → {gridSize}×{gridSize}
+        <span className="placed-count">
+          {" "}
+          ({placedCount}/{totalCount})
+        </span>
       </div>
-      <button onClick={onToggleMode} className="grid-info">
-        Switch to {maxSize === 8 ? "9×9" : "8×8"} Mode
+      <button type="button" onClick={onToggleMode} className="control-btn">
+        Switch to {maxSize === 8 ? "9×9" : "8×8"}
       </button>
-      <button onClick={onReset} className="grid-info">Reset</button>
+      <button type="button" onClick={onReset} className="control-btn">
+        Reset
+      </button>
     </div>
   );
 };

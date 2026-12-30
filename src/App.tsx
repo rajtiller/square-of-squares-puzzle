@@ -1,78 +1,133 @@
+import { useMemo, useRef } from "react";
 import { Controls } from "./components/Controls";
 import { SquareBank } from "./components/SquareBank";
 import { PuzzleGrid } from "./components/PuzzleGrid";
+import { DragOverlay } from "./components/DragOverlay";
 import { usePuzzle } from "./hooks/usePuzzle";
 import { useDragHandler } from "./hooks/useDragHandler";
-import { CELL_SIZE, getGridSize } from "./constants/puzzleConfig";
+import { useBoardLayout } from "./hooks/useBoardLayout";
+import { getGridSize } from "./constants/puzzleConfig";
+import { isPuzzleSolved } from "./utils/squareUtils";
 import "./App.css";
 
 function App() {
   const {
     maxSize,
     squares,
-    draggedSquare: puzzleDraggedSquare,
     placeSquare,
     removeSquare,
     resetPuzzle,
     toggleMode,
   } = usePuzzle(8);
 
+  const containerRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const bankRef = useRef<HTMLDivElement>(null);
+
   const gridSize = getGridSize(maxSize);
-  const placedSquares = squares.filter((sq) => sq.placed);
+  const { cellSize, gridPixelSize, isLandscape } = useBoardLayout(
+    containerRef,
+    gridSize
+  );
+
+  const placedSquares = useMemo(
+    () => squares.filter((sq) => sq.placed),
+    [squares]
+  );
+
+  const isSolved = useMemo(
+    () => isPuzzleSolved(squares, gridSize),
+    [squares, gridSize]
+  );
 
   const {
+    activeDrag,
     draggedSquare,
     hoverPosition,
     isLegalPosition,
-    handleDragStart,
-    handlePlacedSquareDragStart,
-    handleDragOver,
-    handleDragLeave,
-    handleDropOnGrid,
-    handleDropOnBank,
-    handleDragEnd,
+    handleBankPointerDown,
+    handlePlacedPointerDown,
+    cancelDrag,
   } = useDragHandler({
+    gridRef,
+    bankRef,
     gridSize,
+    cellSize,
     placedSquares,
     onPlaceSquare: placeSquare,
     onRemoveSquare: removeSquare,
   });
 
+  const handleReset = () => {
+    cancelDrag();
+    resetPuzzle();
+  };
+
+  const handleToggleMode = () => {
+    cancelDrag();
+    toggleMode();
+  };
+
+  const isReturnTarget = Boolean(
+    activeDrag && activeDrag.origin === "grid" && !activeDrag.isOverGrid
+  );
+
   return (
-    <div className="app">
-      <h1>Square of Squares Puzzle</h1>
+    <div className={`app${activeDrag ? " is-dragging" : ""}`}>
+      <header className="app-header">
+        <div className="header-text">
+          <h1>Square of Squares</h1>
+          <p className="how-to-play">
+            Drag squares to fill the grid without overlapping. Drag off to
+            return.
+          </p>
+        </div>
 
-      <Controls
-        maxSize={maxSize}
-        gridSize={gridSize}
-        onToggleMode={toggleMode}
-        onReset={resetPuzzle}
-      />
-
-      <div className="puzzle-container">
-        <PuzzleGrid
+        <Controls
+          maxSize={maxSize}
           gridSize={gridSize}
-          cellSize={CELL_SIZE}
+          placedCount={placedSquares.length}
+          totalCount={squares.length}
+          onToggleMode={handleToggleMode}
+          onReset={handleReset}
+        />
+      </header>
+
+      {isSolved && (
+        <div className="solved-banner" role="status" aria-live="polite">
+          Solved! All {squares.length} squares perfectly fill the {gridSize}×
+          {gridSize} grid.
+        </div>
+      )}
+
+      <main
+        ref={containerRef}
+        className={`puzzle-container${isLandscape ? " landscape" : " portrait"}`}
+      >
+        <PuzzleGrid
+          gridRef={gridRef}
+          gridSize={gridSize}
+          cellSize={cellSize}
+          gridPixelSize={gridPixelSize}
           squares={squares}
           draggedSquare={draggedSquare}
           hoverPosition={hoverPosition}
           isLegalPosition={isLegalPosition}
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={handleDropOnGrid}
-          onPlacedSquareDragStart={handlePlacedSquareDragStart}
-          onDragEnd={() => handleDragEnd(draggedSquare)}
+          isSolved={isSolved}
+          onPlacedSquarePointerDown={handlePlacedPointerDown}
         />
 
         <SquareBank
+          bankRef={bankRef}
+          maxSize={maxSize}
           squares={squares}
-          cellSize={CELL_SIZE}
           draggedSquareId={draggedSquare?.id}
-          onDragStart={handleDragStart}
-          onDragOver={handleDragOver}
-          onDrop={handleDropOnBank}
+          isReturnTarget={isReturnTarget}
+          onPointerDown={handleBankPointerDown}
         />
-      </div>
+      </main>
+
+      <DragOverlay activeDrag={activeDrag} cellSize={cellSize} />
     </div>
   );
 }
