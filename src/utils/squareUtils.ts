@@ -129,3 +129,23 @@ export const getTouchLiftOffset = (piecePixelSize: number): number => {
   // Keep the entire piece (and target footprint) visible above the finger
   return Math.min(104, Math.max(52, piecePixelSize / 2 + 28));
 };
+
+/**
+ * The lift shrinks smoothly near the bottom of the screen, so a finger can still
+ * reach the bottom row when there is no room for it below the grid.
+ */
+export const getReachableLift = (
+  lift: number,
+  fingerY: number,
+  viewportHeight: number,
+  gridBottom: number,
+  piecePixelSize: number
+): number => {
+  const lowestFinger = viewportHeight - 16;
+  const lowestCenter = gridBottom - piecePixelSize / 2;
+  const liftAtBottom = Math.max(0, lowestFinger - lowestCenter);
+  if (liftAtBottom >= lift) return lift;
+  const zone = lift * 2;
+  const progress = (fingerY - (lowestFinger - zone)) / zone;
+  return lift + (liftAtBottom - lift) * Math.min(1, Math.max(0, progress));
+};

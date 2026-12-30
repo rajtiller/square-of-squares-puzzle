@@ -7,6 +7,7 @@ import {
   doSquaresOverlap,
   isPositionLegal,
   isPuzzleSolved,
+  getReachableLift,
   getTouchLiftOffset,
 } from "../src/utils/squareUtils.ts";
 import type { Square } from "../src/types/Square.ts";
@@ -129,6 +130,22 @@ describe("placing and snapping", () => {
       const lift = getTouchLiftOffset(piecePx);
       assert.ok(lift >= 52, `Expected lift >= 52 for size ${size}, got ${lift}`);
     }
+  });
+
+  it("lets a finger reach the bottom row on a short screen", () => {
+    const viewport = 390;
+    const gridBottom = 380;
+    for (const piecePx of [8.7, 35, 70]) {
+      const lift = getTouchLiftOffset(piecePx);
+      const center = (y: number) =>
+        y - getReachableLift(lift, y, viewport, gridBottom, piecePx);
+      // Within half a cell of the bottom row, which snaps into it
+      assert.ok(center(viewport - 16) >= gridBottom - piecePx / 2 - 4);
+      assert.equal(center(100), 100 - lift);
+      for (let y = 1; y < viewport; y++) assert.ok(center(y) > center(y - 1));
+    }
+    // Plenty of room below the grid: the lift never changes
+    assert.equal(getReachableLift(52, 840, 844, 480, 10), 52);
   });
 });
 

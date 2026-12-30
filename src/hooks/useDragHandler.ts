@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback, type RefObject } from "react"
 import type { Square } from "../types/Square";
 import {
   calculateSnapPosition,
+  getReachableLift,
   getTouchLiftOffset,
   isPositionLegal,
 } from "../utils/squareUtils";
@@ -19,6 +20,12 @@ export interface ActiveDrag {
   clientY: number;
   offsetX: number;
   offsetY: number;
+  /** Full lift above the finger for touch; 0 for mouse and pen */
+  touchLift: number;
+  startX: number;
+  startY: number;
+  /** False until the pointer really moves, so a tap never changes the puzzle */
+  moved: boolean;
   isOverGrid: boolean;
   isOverBank: boolean;
   hoverPosition: { x: number; y: number } | null;
@@ -34,6 +41,8 @@ interface UseDragHandlerProps {
   onPlaceSquare: (squareId: string, x: number, y: number) => void;
   onRemoveSquare: (squareId: string) => void;
 }
+
+const DRAG_THRESHOLD_PX = 6;
 
 const isPointInRect = (
   x: number,
@@ -93,6 +102,7 @@ export const useDragHandler = ({
         ActiveDrag,
         | "clientX"
         | "clientY"
+        | "moved"
         | "isOverGrid"
         | "isOverBank"
         | "hoverPosition"
@@ -106,8 +116,18 @@ export const useDragHandler = ({
       const curCellSize = cellSizeRef.current;
       const curGridSize = gridSizeRef.current;
 
+      const offsetY =
+        base.touchLift > 0 && gridEl
+          ? getReachableLift(
+              base.touchLift,
+              clientY,
+              window.innerHeight,
+              gridEl.getBoundingClientRect().bottom,
+              base.square.size * curCellSize
+            )
+          : base.offsetY;
       const liftedCenterX = clientX - base.offsetX;
-      const liftedCenterY = clientY - base.offsetY;
+      const liftedCenterY = clientY - offsetY;
 
       let isOverGrid = false;
       let hoverPosition: { x: number; y: number } | null = null;
@@ -124,7 +144,7 @@ export const useDragHandler = ({
           hoverPosition = calculateSnapPosition(
             relX,
             relY,
-            { x: base.offsetX, y: base.offsetY },
+            { x: base.offsetX, y: offsetY },
             curCellSize,
             base.square.size,
             curGridSize
@@ -148,6 +168,8 @@ export const useDragHandler = ({
 
       return {
         ...base,
+        offsetY,
+        moved: false,
         clientX,
         clientY,
         isOverGrid,
@@ -166,8 +188,8 @@ export const useDragHandler = ({
     activeDragRef.current = null;
     setActiveDrag(null);
 
-    if (cancel) {
-      // Cancelled drags never mutate puzzle state
+    if (cancel || !drag.moved) {
+      // Cancelled drags and plain taps never mutate puzzle state
       return;
     }
 
@@ -206,10 +228,17 @@ export const useDragHandler = ({
           pointerType: drag.pointerType,
           offsetX: drag.offsetX,
           offsetY: drag.offsetY,
+          touchLift: drag.touchLift,
+          startX: drag.startX,
+          startY: drag.startY,
         },
         e.clientX,
         e.clientY
       );
+      next.moved =
+        drag.moved ||
+        Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) >=
+          DRAG_THRESHOLD_PX;
       activeDragRef.current = next;
       setActiveDrag(next);
     };
@@ -277,6 +306,9 @@ export const useDragHandler = ({
           pointerType: e.pointerType,
           offsetX,
           offsetY,
+          touchLift: e.pointerType === "touch" ? offsetY : 0,
+          startX: e.clientX,
+          startY: e.clientY,
         },
         e.clientX,
         e.clientY
